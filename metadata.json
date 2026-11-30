@@ -1,0 +1,6 @@
+{
+  "name": "HelioGrid Studio",
+  "description": "3D rooftop solar design, sun shading simulation, electrical SLD & BOM, India ROI/subsidy proposals, field compass clinometer, and solar CRM.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,209 @@
+{
+  "entities": {
+    "SolarProject": {
+      "title": "SolarProject",
+      "description": "A rooftop 3D solar design, shading configuration, financial parameters, and CRM lead record owned by an installer user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID matching the parent user document."
+        },
+        "projectName": {
+          "type": "string",
+          "description": "Display title of the solar installation project."
+        },
+        "clientName": {
+          "type": "string",
+          "description": "Customer or homeowner name."
+        },
+        "clientPhone": {
+          "type": "string",
+          "description": "Optional customer phone number."
+        },
+        "cityName": {
+          "type": "string",
+          "description": "Indian city used for latitude and solar irradiance calculations."
+        },
+        "stage": {
+          "type": "string",
+          "enum": ["LEAD", "SURVEY", "PROPOSAL", "WON", "INSTALLED"],
+          "description": "Current CRM pipeline stage."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["RESIDENTIAL", "COMMERCIAL", "HYBRID"],
+          "description": "Solar plant financial category."
+        },
+        "roofType": {
+          "type": "string",
+          "enum": ["FLAT_RCC", "GABLE_SLOPED", "COMMERCIAL_SHED"],
+          "description": "3D rooftop structural geometry."
+        },
+        "roofLengthM": {
+          "type": "number",
+          "description": "Roof length in meters (3.0 to 100.0)."
+        },
+        "roofWidthM": {
+          "type": "number",
+          "description": "Roof width in meters (3.0 to 100.0)."
+        },
+        "buildingHeightM": {
+          "type": "number",
+          "description": "Building elevation height in meters (2.0 to 60.0)."
+        },
+        "parapetHeightM": {
+          "type": "number",
+          "description": "Parapet wall height in meters (0.0 to 3.0)."
+        },
+        "azimuthDeg": {
+          "type": "number",
+          "description": "Solar array azimuth orientation in degrees (0.0 to 360.0, 180 is due South)."
+        },
+        "tiltDeg": {
+          "type": "number",
+          "description": "Panel tilt angle in degrees (0.0 to 60.0)."
+        },
+        "panelWattageW": {
+          "type": "integer",
+          "description": "Rated wattage of each photovoltaic module (250 to 800 Wp)."
+        },
+        "portraitOrientation": {
+          "type": "boolean",
+          "description": "Whether modules are mounted in portrait orientation."
+        },
+        "tariffInrPerKwh": {
+          "type": "number",
+          "description": "Customer electricity tariff in INR per kWh."
+        },
+        "costPerWattInr": {
+          "type": "number",
+          "description": "Turnkey EPC installation cost in INR per Watt."
+        },
+        "estimatedKw": {
+          "type": "number",
+          "description": "Calculated peak DC system capacity in kWp."
+        },
+        "panelCount": {
+          "type": "integer",
+          "description": "Calculated number of active solar modules placed on the roof."
+        },
+        "shadingLossPct": {
+          "type": "number",
+          "description": "Estimated shading loss percentage (0.0 to 100.0)."
+        },
+        "obstacles": {
+          "type": "array",
+          "description": "Bounded list (max 25) of rooftop 3D obstacle maps (type, xNorm, yNorm, widthM, depthM, heightM)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Site survey or proposal notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable creation timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "projectName",
+        "clientName",
+        "clientPhone",
+        "cityName",
+        "stage",
+        "category",
+        "roofType",
+        "roofLengthM",
+        "roofWidthM",
+        "buildingHeightM",
+        "parapetHeightM",
+        "azimuthDeg",
+        "tiltDeg",
+        "panelWattageW",
+        "portraitOrientation",
+        "tariffInrPerKwh",
+        "costPerWattInr",
+        "estimatedKw",
+        "panelCount",
+        "shadingLossPct",
+        "obstacles",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CompanyProfile": {
+      "title": "CompanyProfile",
+      "description": "Solar EPC installer branding and default pricing settings for generated PDF proposals.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "companyName": {
+          "type": "string",
+          "description": "Solar installer company display name."
+        },
+        "installerPhone": {
+          "type": "string",
+          "description": "Installer contact phone."
+        },
+        "installerEmail": {
+          "type": "string",
+          "description": "Installer contact email."
+        },
+        "city": {
+          "type": "string",
+          "description": "Default city of operations."
+        },
+        "defaultTariff": {
+          "type": "number",
+          "description": "Default local electricity tariff in INR/kWh."
+        },
+        "defaultCostPerWatt": {
+          "type": "number",
+          "description": "Default EPC turnkey price in INR/W."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable creation timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "companyName",
+        "installerPhone",
+        "installerEmail",
+        "city",
+        "defaultTariff",
+        "defaultCostPerWatt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/SolarProject" },
+      "description": "User-isolated solar rooftop design and CRM project documents."
+    },
+    "/users/{userId}/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/CompanyProfile" },
+      "description": "User-isolated solar installer company branding and defaults."
+    }
+  }
+}
