@@ -1,7 +1,9 @@
 package com.example
 
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,16 +16,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.CompassCalibration
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.FolderCopy
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.QuestionAnswer
 import androidx.compose.material.icons.filled.ViewInAr
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.CompassCalibration
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.FolderCopy
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Calculate
+import androidx.compose.material.icons.outlined.QuestionAnswer
 import androidx.compose.material.icons.outlined.ViewInAr
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -31,6 +33,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -38,110 +41,85 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.data.auth.authStateFlow
-import com.example.data.auth.signOutUser
-import com.example.data.firebase.SolarRepository
-import com.example.ui.auth.AuthScreen
+import com.example.data.local.LocalSolarRepository
+import com.example.data.local.SolarDatabase
+import com.example.data.model.UiState
 import com.example.ui.crm.ProjectsCrmScreen
-import com.example.ui.engineering.EngineeringScreen
-import com.example.ui.field.FieldToolsScreen
-import com.example.ui.proposal.ProposalScreen
+import com.example.ui.estimate.EstimateScreen
+import com.example.ui.inquiry.InquiryScreen
 import com.example.ui.studio.Studio3DScreen
-import com.example.ui.theme.DeepObsidian
 import com.example.ui.theme.HelioGridTheme
-import com.example.ui.theme.SolarAmber
-import com.example.ui.theme.SolarAmberContainer
-import com.example.ui.theme.SolarGoldBright
+import com.example.ui.theme.InkMuted
+import com.example.ui.theme.PureWhiteSurface
+import com.example.ui.theme.SolarOrange
+import com.example.ui.theme.SolarWarmSoft
 import com.example.viewmodel.HelioGridViewModel
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestore
 
-private enum class StudioTab(
+private enum class AppTab(
     val route: String,
     val label: String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    STUDIO("studio_3d", "3D Studio", Icons.Filled.ViewInAr, Icons.Outlined.ViewInAr),
-    ENGINEERING("engineering", "SLD & BOM", Icons.Filled.Bolt, Icons.Outlined.Bolt),
-    PROPOSAL("proposal", "ROI & PDF", Icons.Filled.Description, Icons.Outlined.Description),
-    FIELD("field_tools", "Field Kit", Icons.Filled.CompassCalibration, Icons.Outlined.CompassCalibration),
-    CRM("projects_crm", "CRM", Icons.Filled.FolderCopy, Icons.Outlined.FolderCopy)
+    DESIGN_3D("design_3d", "3D Design", Icons.Filled.ViewInAr, Icons.Outlined.ViewInAr),
+    ESTIMATE("estimate", "Estimate", Icons.Filled.Calculate, Icons.Outlined.Calculate),
+    INQUIRY("inquiry", "Inquiry", Icons.Filled.QuestionAnswer, Icons.Outlined.QuestionAnswer),
+    SAVED("saved", "Saved", Icons.Filled.Bookmark, Icons.Outlined.BookmarkBorder)
 }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+        )
         setContent {
             HelioGridTheme {
-                AppContent()
+                HelioGridWorkspace()
             }
         }
     }
 }
 
 @Composable
-fun AppContent() {
-    val auth = Firebase.auth
-    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
-    val user = currentUser
-
-    if (user == null) {
-        AuthScreen(onAuthSuccess = { /* AuthStateListener drives transition automatically */ })
-    } else {
-        key(user.uid) {
-            HelioGridWorkspace(
-                currentUserId = user.uid,
-                userEmail = user.email
-            )
-        }
-    }
-}
-
-@Composable
-private fun HelioGridWorkspace(
-    currentUserId: String,
-    userEmail: String?
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
-
+private fun HelioGridWorkspace() {
     val viewModel: HelioGridViewModel = viewModel(
-        key = currentUserId,
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY missing from CreationExtras"
                 }
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
-                HelioGridViewModel(SolarRepository(db), currentUserId)
+                val db = SolarDatabase.getInstance(app)
+                HelioGridViewModel(
+                    LocalSolarRepository(
+                        projectDao = db.solarProjectDao(),
+                        inquiryDao = db.solarInquiryDao(),
+                        profileDao = db.companyProfileDao()
+                    )
+                )
             }
         }
     )
 
-    var selectedTab by rememberSaveable { mutableStateOf(StudioTab.STUDIO) }
+    var selectedTab by rememberSaveable { mutableStateOf(AppTab.DESIGN_3D) }
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
+    val inquiriesState by viewModel.inquiriesState.collectAsStateWithLifecycle()
+    val inquiryCount = (inquiriesState as? UiState.Success)?.data?.size ?: 0
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(statusBanner) {
@@ -152,9 +130,8 @@ private fun HelioGridWorkspace(
         }
     }
 
-    // Back press on secondary tabs navigates cleanly back to 3D Studio
-    BackHandler(enabled = selectedTab != StudioTab.STUDIO) {
-        selectedTab = StudioTab.STUDIO
+    BackHandler(enabled = selectedTab != AppTab.DESIGN_3D) {
+        selectedTab = AppTab.DESIGN_3D
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -167,27 +144,28 @@ private fun HelioGridWorkspace(
             bottomBar = {
                 if (!useNavRail) {
                     NavigationBar(
-                        containerColor = DeepObsidian,
+                        containerColor = PureWhiteSurface,
                         tonalElevation = 4.dp
                     ) {
-                        StudioTab.entries.forEach { tab ->
+                        AppTab.entries.forEach { tab ->
                             val selected = selectedTab == tab
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = { selectedTab = tab },
                                 icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label
+                                    TabIconWithOptionalBadge(
+                                        tab = tab,
+                                        selected = selected,
+                                        inquiryCount = inquiryCount
                                     )
                                 },
                                 label = { Text(tab.label, maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = SolarGoldBright,
-                                    selectedTextColor = SolarGoldBright,
-                                    indicatorColor = SolarAmberContainer,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    selectedIconColor = SolarOrange,
+                                    selectedTextColor = SolarOrange,
+                                    indicatorColor = SolarWarmSoft,
+                                    unselectedIconColor = InkMuted,
+                                    unselectedTextColor = InkMuted
                                 ),
                                 modifier = Modifier.testTag("nav_tab_${tab.route}")
                             )
@@ -203,21 +181,29 @@ private fun HelioGridWorkspace(
             ) {
                 if (useNavRail) {
                     NavigationRail(
-                        containerColor = DeepObsidian,
+                        containerColor = PureWhiteSurface,
                         modifier = Modifier.fillMaxHeight()
                     ) {
-                        StudioTab.entries.forEach { tab ->
+                        AppTab.entries.forEach { tab ->
                             val selected = selectedTab == tab
                             NavigationRailItem(
                                 selected = selected,
                                 onClick = { selectedTab = tab },
                                 icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label
+                                    TabIconWithOptionalBadge(
+                                        tab = tab,
+                                        selected = selected,
+                                        inquiryCount = inquiryCount
                                     )
                                 },
                                 label = { Text(tab.label) },
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = SolarOrange,
+                                    selectedTextColor = SolarOrange,
+                                    indicatorColor = SolarWarmSoft,
+                                    unselectedIconColor = InkMuted,
+                                    unselectedTextColor = InkMuted
+                                ),
                                 modifier = Modifier.testTag("nav_rail_${tab.route}")
                             )
                         }
@@ -226,24 +212,44 @@ private fun HelioGridWorkspace(
 
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     when (selectedTab) {
-                        StudioTab.STUDIO -> Studio3DScreen(viewModel = viewModel)
-                        StudioTab.ENGINEERING -> EngineeringScreen(viewModel = viewModel)
-                        StudioTab.PROPOSAL -> ProposalScreen(viewModel = viewModel)
-                        StudioTab.FIELD -> FieldToolsScreen(
+                        AppTab.DESIGN_3D -> Studio3DScreen(viewModel = viewModel)
+                        AppTab.ESTIMATE -> EstimateScreen(viewModel = viewModel)
+                        AppTab.INQUIRY -> InquiryScreen(
                             viewModel = viewModel,
-                            onNavigateToStudio = { selectedTab = StudioTab.STUDIO }
+                            onOpenIn3D = { selectedTab = AppTab.DESIGN_3D }
                         )
-                        StudioTab.CRM -> ProjectsCrmScreen(
+                        AppTab.SAVED -> ProjectsCrmScreen(
                             viewModel = viewModel,
-                            userEmail = userEmail,
-                            onOpenInStudio = { selectedTab = StudioTab.STUDIO },
-                            onSignOut = {
-                                signOutUser(credentialManager = credentialManager, scope = scope)
-                            }
+                            onOpenInStudio = { selectedTab = AppTab.DESIGN_3D }
                         )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TabIconWithOptionalBadge(
+    tab: AppTab,
+    selected: Boolean,
+    inquiryCount: Int
+) {
+    val iconVec = if (selected) tab.selectedIcon else tab.unselectedIcon
+    if (tab == AppTab.INQUIRY && inquiryCount > 0) {
+        BadgedBox(
+            badge = {
+                Badge(
+                    containerColor = SolarOrange,
+                    contentColor = Color.White
+                ) {
+                    Text(if (inquiryCount > 99) "99+" else inquiryCount.toString())
+                }
+            }
+        ) {
+            Icon(imageVector = iconVec, contentDescription = tab.label)
+        }
+    } else {
+        Icon(imageVector = iconVec, contentDescription = tab.label)
     }
 }

@@ -1,9 +1,7 @@
 package com.example.ui.studio
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,31 +22,27 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoFixHigh
-import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.ViewInAr
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material.icons.filled.ZoomIn
-import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -71,21 +65,25 @@ import com.example.data.model.IndiaCities
 import com.example.data.model.ObstacleType
 import com.example.data.model.PanelCatalog
 import com.example.data.model.ProjectStage
-import com.example.data.model.RoofObstacle
 import com.example.data.model.RoofType
-import com.example.ui.theme.DeepObsidian
-import com.example.ui.theme.ElevatedSlate
-import com.example.ui.theme.HelioCyan
-import com.example.ui.theme.PanelOutline
-import com.example.ui.theme.ShadeCrimson
-import com.example.ui.theme.SlateSurface
+import com.example.domain.SolarEngine
+import com.example.ui.theme.CrispDivider
+import com.example.ui.theme.DaylightBackground
+import com.example.ui.theme.InkBody
+import com.example.ui.theme.InkDark
+import com.example.ui.theme.InkMuted
+import com.example.ui.theme.PureWhiteSurface
+import com.example.ui.theme.SavingsGreen
+import com.example.ui.theme.SavingsGreenSoft
+import com.example.ui.theme.SkyBluePrimary
+import com.example.ui.theme.SkyBlueSoft
+import com.example.ui.theme.SoftCloudSurface
 import com.example.ui.theme.SolarAmber
-import com.example.ui.theme.SolarGoldBright
-import com.example.ui.theme.YieldEmerald
+import com.example.ui.theme.SolarOrange
+import com.example.ui.theme.SolarOrangeBorder
+import com.example.ui.theme.SolarWarmSoft
 import com.example.viewmodel.HelioGridViewModel
 import kotlin.math.roundToInt
-
-private val monthLabels = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 @Composable
 fun Studio3DScreen(
@@ -94,389 +92,588 @@ fun Studio3DScreen(
 ) {
     val bundle by viewModel.studioBundle.collectAsStateWithLifecycle()
     val sunAnimating by viewModel.sunAnimating.collectAsStateWithLifecycle()
-    val selectedObstacleId by viewModel.selectedObstacleId.collectAsStateWithLifecycle()
+    val selectedObsId by viewModel.selectedObstacleId.collectAsStateWithLifecycle()
     val savingProject by viewModel.savingProject.collectAsStateWithLifecycle()
 
     val config = bundle.config
     val sim = bundle.simulation
+    val fin = bundle.financial
 
-    var is3DMode by remember { mutableStateOf(true) }
-    var yawDeg by remember { mutableFloatStateOf(-32f) }
-    var pitchDeg by remember { mutableFloatStateOf(46f) }
-    var zoomScale by remember { mutableFloatStateOf(1.0f) }
-    var activeControlTab by remember { mutableIntStateOf(0) } // 0=Roof, 1=Panels, 2=Obstacles
+    var cameraYaw by remember { mutableFloatStateOf(32f) }
+    var cameraPitch by remember { mutableFloatStateOf(36f) }
+    var zoomScale by remember { mutableFloatStateOf(1.06f) }
+    var activeTab by remember { mutableIntStateOf(0) } // 0 = Roof, 1 = Panels, 2 = Obstacles
     var showSaveDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(DaylightBackground)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Header Row with Active Project & Cloud Save
+        // Simple Clean Header
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = config.projectName,
                     style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = InkDark,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${config.cityName} • ${config.roofType.label} • ${config.clientName}",
+                    text = "${config.cityName} • ${config.roofType.label} (${config.roofLengthM.roundToInt()}m × ${config.roofWidthM.roundToInt()}m)",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = InkMuted
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
             Button(
                 onClick = { showSaveDialog = true },
-                enabled = !savingProject,
                 shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = SolarOrange,
+                    contentColor = Color.White
+                ),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                 modifier = Modifier.testTag("save_project_button")
             ) {
-                if (savingProject) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                } else {
-                    Icon(Icons.Default.CloudUpload, contentDescription = "Save to Cloud", modifier = Modifier.size(18.dp))
-                }
+                Icon(Icons.Filled.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Save")
+                Text("Save", fontWeight = FontWeight.SemiBold)
             }
         }
 
-        // Live KPI Strip
+        // 3 Simple At-a-Glance Summary Cards
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            StudioKpiBadge(
-                label = "CAPACITY",
-                value = "${String.format("%.2f", sim.systemDcKw)} kWp",
-                accent = SolarAmber,
+            SimpleStatCard(
+                label = "System Size",
+                value = "${String.format("%.1f", sim.systemDcKw)} kW",
+                accent = SolarOrange,
+                bg = SolarWarmSoft,
                 modifier = Modifier.weight(1f)
             )
-            StudioKpiBadge(
-                label = "PANELS",
+            SimpleStatCard(
+                label = "Solar Panels",
                 value = "${sim.totalPanels} Nos",
-                accent = HelioCyan,
+                accent = SkyBluePrimary,
+                bg = SkyBlueSoft,
                 modifier = Modifier.weight(1f)
             )
-            StudioKpiBadge(
-                label = "SHADE LOSS",
-                value = "${String.format("%.1f", sim.annualShadingLossPct)}%",
-                accent = if (sim.annualShadingLossPct > 8.0) ShadeCrimson else YieldEmerald,
-                modifier = Modifier.weight(1f)
-            )
-            StudioKpiBadge(
-                label = "PITCH",
-                value = "${String.format("%.1f", sim.interRowPitchM)} m",
-                accent = MaterialTheme.colorScheme.onSurfaceVariant,
+            SimpleStatCard(
+                label = "Monthly Save",
+                value = SolarEngine.formatInr(fin.monthlyAvgSavingsInr),
+                accent = SavingsGreen,
+                bg = SavingsGreenSoft,
                 modifier = Modifier.weight(1f)
             )
         }
 
-        // Interactive 3D / 2D Rooftop CAD Viewport
-        Box(
+        // Bright Architectural 3D Viewport Card
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = PureWhiteSurface),
+            border = BorderStroke(1.dp, CrispDivider),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(320.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .border(1.dp, PanelOutline, RoundedCornerShape(20.dp))
+                .height(335.dp)
         ) {
-            SolarRoof3DCanvas(
-                config = config,
-                simulation = sim,
-                is3DMode = is3DMode,
-                yawDeg = yawDeg,
-                pitchDeg = pitchDeg,
-                zoomScale = zoomScale,
-                selectedObstacleId = selectedObstacleId,
-                onOrbitDrag = { dYaw, dPitch ->
-                    yawDeg = (yawDeg + dYaw) % 360f
-                    pitchDeg = (pitchDeg + dPitch).coerceIn(18f, 82f)
-                }
-            )
+            Box(modifier = Modifier.fillMaxSize()) {
+                SolarRoof3DCanvas(
+                    config = config,
+                    simulation = sim,
+                    cameraYawDeg = cameraYaw,
+                    cameraPitchDeg = cameraPitch,
+                    zoomScale = zoomScale,
+                    selectedObstacleId = selectedObsId,
+                    onOrbitDelta = { dyaw, dpitch ->
+                        cameraYaw = (cameraYaw + dyaw) % 360f
+                        cameraPitch = (cameraPitch + dpitch).coerceIn(16f, 88f)
+                    },
+                    modifier = Modifier.testTag("solar_3d_canvas")
+                )
 
-            // Top-right 3D/2D & Zoom Controls
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                horizontalAlignment = Alignment.End
-            ) {
-                Surface(
-                    color = DeepObsidian.copy(alpha = 0.88f),
-                    shape = RoundedCornerShape(12.dp),
+                // Top-Left 1-Tap Camera Presets
+                Row(
                     modifier = Modifier
-                        .border(1.dp, PanelOutline, RoundedCornerShape(12.dp))
-                        .clickable { is3DMode = !is3DMode }
-                        .testTag("toggle_3d_2d_button")
+                        .align(Alignment.TopStart)
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ViewInAr,
-                            contentDescription = "Toggle 3D or 2D View",
-                            tint = if (is3DMode) SolarGoldBright else HelioCyan,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = if (is3DMode) "3D ISO" else "2D PLAN",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+                    CameraPill(
+                        label = "Front 3D",
+                        selected = cameraPitch in 26f..48f && cameraYaw in 10f..60f,
+                        onClick = { cameraYaw = 32f; cameraPitch = 36f; zoomScale = 1.06f },
+                        modifier = Modifier.testTag("camera_front_3d")
+                    )
+                    CameraPill(
+                        label = "Side 3D",
+                        selected = cameraYaw !in 10f..60f && cameraPitch < 75f,
+                        onClick = { cameraYaw = -48f; cameraPitch = 34f; zoomScale = 1.04f },
+                        modifier = Modifier.testTag("camera_side_3d")
+                    )
+                    CameraPill(
+                        label = "Top 2D",
+                        selected = cameraPitch >= 75f,
+                        onClick = { cameraYaw = 0f; cameraPitch = 88f; zoomScale = 1.0f },
+                        modifier = Modifier.testTag("camera_top_2d")
+                    )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    MiniCanvasAction(
-                        icon = Icons.Default.ZoomIn,
-                        contentDescription = "Zoom In",
-                        onClick = { zoomScale = (zoomScale + 0.15f).coerceAtMost(1.8f) }
-                    )
-                    MiniCanvasAction(
-                        icon = Icons.Default.ZoomOut,
-                        contentDescription = "Zoom Out",
-                        onClick = { zoomScale = (zoomScale - 0.15f).coerceAtLeast(0.6f) }
-                    )
-                    MiniCanvasAction(
-                        icon = Icons.Default.Refresh,
-                        contentDescription = "Reset Camera",
-                        onClick = {
-                            yawDeg = -32f
-                            pitchDeg = 46f
-                            zoomScale = 1.0f
+                // Bottom-Left: Remove Shade Toggle + Drag Hint
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        onClick = { viewModel.toggleExcludeShadedMode() },
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (config.excludeShadedMode) SolarOrange else PureWhiteSurface.copy(alpha = 0.94f),
+                        border = BorderStroke(1.dp, if (config.excludeShadedMode) SolarOrange else CrispDivider),
+                        modifier = Modifier.testTag("auto_optimize_shade_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Filled.AutoAwesome,
+                                contentDescription = "Hide shaded panels",
+                                tint = if (config.excludeShadedMode) Color.White else SolarOrange,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = if (config.excludeShadedMode) "Shade Removed" else "Remove Shade (${sim.shadedPanels})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (config.excludeShadedMode) Color.White else InkDark,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
-                    )
-                }
-            }
-
-            // Bottom-left hint & Auto-Optimize button
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    color = DeepObsidian.copy(alpha = 0.82f),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(
-                        text = if (is3DMode) "Drag to Orbit 3D • ${sim.shadedPanels} Shaded" else "2D Plan View • ${sim.shadedPanels} Shaded",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
+                    }
                 }
 
-                Surface(
-                    color = if (config.excludeShadedMode) YieldEmerald.copy(alpha = 0.25f) else SolarAmber.copy(alpha = 0.2f),
-                    shape = RoundedCornerShape(12.dp),
+                // Bottom-Right: Zoom Controls
+                Row(
                     modifier = Modifier
-                        .border(
-                            1.dp,
-                            if (config.excludeShadedMode) YieldEmerald else SolarAmber,
-                            RoundedCornerShape(12.dp)
-                        )
-                        .clickable { viewModel.toggleExcludeShadedMode() }
-                        .testTag("auto_optimize_button")
+                        .align(Alignment.BottomEnd)
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        shape = CircleShape,
+                        color = PureWhiteSurface.copy(alpha = 0.94f),
+                        border = BorderStroke(1.dp, CrispDivider)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.AutoFixHigh,
-                            contentDescription = "Auto Optimize Shading",
-                            tint = if (config.excludeShadedMode) YieldEmerald else SolarGoldBright,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = if (config.excludeShadedMode) "Shade-Free ON" else "Auto-Optimize",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        IconButton(
+                            onClick = { zoomScale = (zoomScale - 0.14f).coerceIn(0.65f, 1.9f) },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("zoom_out_button")
+                        ) {
+                            Icon(Icons.Filled.Remove, contentDescription = "Zoom out", tint = InkDark, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = PureWhiteSurface.copy(alpha = 0.94f),
+                        border = BorderStroke(1.dp, CrispDivider)
+                    ) {
+                        IconButton(
+                            onClick = { zoomScale = (zoomScale + 0.14f).coerceIn(0.65f, 1.9f) },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("zoom_in_button")
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = "Zoom in", tint = InkDark, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
             }
         }
 
-        // Sun Path & Shading Simulator Card
-        Surface(
-            color = SlateSurface,
+        // Simple Sun Shadow Slider Card
+        Card(
             shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, PanelOutline.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+            colors = CardDefaults.cardColors(containerColor = PureWhiteSurface),
+            border = BorderStroke(1.dp, CrispDivider),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.WbSunny,
-                            contentDescription = "Sun Simulation",
-                            tint = SolarGoldBright,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            onClick = { viewModel.toggleSunAnimation() },
+                            shape = CircleShape,
+                            color = SolarWarmSoft,
+                            border = BorderStroke(1.dp, SolarOrangeBorder),
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("sun_play_pause_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (sunAnimating) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    contentDescription = if (sunAnimating) "Pause sun" else "Play sun shadow",
+                                    tint = SolarOrange,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "Sun Path & Shadow Simulator",
+                                text = "Sun Shadow • ${formatHour(config.sunHour)}",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = InkDark
                             )
                             Text(
-                                text = "${formatHour(config.sunHour)} • Alt ${sim.sunPosition.altitudeDeg.roundToInt()}° • Az ${sim.sunPosition.azimuthDeg.roundToInt()}°",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = SolarGoldBright
+                                text = "Drag to rotate 3D roof • Slide to test shadow",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = InkMuted
                             )
                         }
                     }
-
-                    IconButton(
-                        onClick = { viewModel.toggleSunAnimation() },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(SolarAmber.copy(alpha = 0.18f))
-                            .testTag("sun_play_pause_button")
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (sim.instantShadingLossPct > 12.0) SolarWarmSoft else SavingsGreenSoft
                     ) {
-                        Icon(
-                            imageVector = if (sunAnimating) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (sunAnimating) "Pause Sun Sweep" else "Play Sun Sweep",
-                            tint = SolarGoldBright
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Filled.WbSunny,
+                                contentDescription = null,
+                                tint = if (sim.instantShadingLossPct > 12.0) SolarOrange else SavingsGreen,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "${String.format("%.0f", 100.0 - sim.instantShadingLossPct)}% Sun",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (sim.instantShadingLossPct > 12.0) SolarOrange else SavingsGreen,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
-
                 Slider(
                     value = config.sunHour.toFloat(),
-                    onValueChange = { hr ->
-                        viewModel.stopSunAnimation()
-                        viewModel.updateDesign { it.copy(sunHour = hr.toDouble()) }
-                    },
-                    valueRange = 6.5f..17.5f,
+                    onValueChange = { h -> viewModel.updateDesign { it.copy(sunHour = h.toDouble()) } },
+                    valueRange = 7.0f..17.0f,
                     colors = SliderDefaults.colors(
-                        thumbColor = SolarGoldBright,
-                        activeTrackColor = SolarAmber
+                        thumbColor = SolarOrange,
+                        activeTrackColor = SolarAmber,
+                        inactiveTrackColor = SoftCloudSurface
                     ),
                     modifier = Modifier.testTag("sun_hour_slider")
                 )
-
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(monthLabels.indices.toList()) { idx ->
-                        val monthNum = idx + 1
-                        val selected = config.sunMonth == monthNum
-                        FilterChip(
-                            selected = selected,
-                            onClick = { viewModel.updateDesign { it.copy(sunMonth = monthNum) } },
-                            label = { Text(monthLabels[idx], style = MaterialTheme.typography.labelSmall) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = SolarAmber.copy(alpha = 0.24f),
-                                selectedLabelColor = SolarGoldBright
-                            )
-                        )
-                    }
-                }
             }
         }
 
-        // Studio Control Panel Switcher (Roof & City | Panels & Tilt | 3D Obstacles)
+        // 1-Tap Quick Rooftop Presets (Beginner Friendly!)
         Row(
             modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            listOf("Roof & City", "Panels & Tilt", "Obstacles (${config.obstacles.size})").forEachIndexed { idx, label ->
-                val selected = activeControlTab == idx
+            Text("Quick Size:", style = MaterialTheme.typography.labelMedium, color = InkMuted)
+            listOf(3, 5, 10, 20).forEach { kw ->
                 Surface(
-                    color = if (selected) SolarAmber.copy(alpha = 0.2f) else SlateSurface,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .border(
-                            1.dp,
-                            if (selected) SolarAmber else PanelOutline.copy(alpha = 0.6f),
-                            RoundedCornerShape(12.dp)
-                        )
-                        .clickable { activeControlTab = idx }
-                        .testTag("studio_subtab_$idx")
+                    onClick = { viewModel.applyQuickSizePreset(kw) },
+                    shape = RoundedCornerShape(10.dp),
+                    color = PureWhiteSurface,
+                    border = BorderStroke(1.dp, CrispDivider),
+                    modifier = Modifier.testTag("preset_${kw}kw")
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (selected) SolarGoldBright else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
-        }
-
-        // Active Control Panel Card
-        Surface(
-            color = SlateSurface,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, PanelOutline.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                when (activeControlTab) {
-                    0 -> RoofAndCityControls(viewModel = viewModel)
-                    1 -> PanelAndTiltControls(viewModel = viewModel)
-                    2 -> ObstaclesControls(
-                        viewModel = viewModel,
-                        obstacles = config.obstacles,
-                        selectedId = selectedObstacleId
+                    Text(
+                        text = "$kw kW",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = InkDark,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        // Simple 3-Option Editor Tabs
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(SoftCloudSurface)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            listOf("Roof Size", "Panels", "Obstacles (${config.obstacles.size})").forEachIndexed { idx, label ->
+                val selected = activeTab == idx
+                Surface(
+                    onClick = { activeTab = idx },
+                    shape = RoundedCornerShape(9.dp),
+                    color = if (selected) PureWhiteSurface else Color.Transparent,
+                    shadowElevation = if (selected) 1.dp else 0.dp,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("studio_tab_$idx")
+                ) {
+                    Box(
+                        modifier = Modifier.padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) SolarOrange else InkBody,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
+
+        // Editor Panel Content
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = PureWhiteSurface),
+            border = BorderStroke(1.dp, CrispDivider),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                when (activeTab) {
+                    0 -> {
+                        // Roof Type
+                        Text("Roof Style", style = MaterialTheme.typography.labelMedium, color = InkMuted)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            RoofType.entries.forEach { rt ->
+                                FilterChip(
+                                    selected = config.roofType == rt,
+                                    onClick = { viewModel.updateDesign { it.copy(roofType = rt) } },
+                                    label = { Text(rt.label) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = SolarWarmSoft,
+                                        selectedLabelColor = SolarOrange
+                                    ),
+                                    modifier = Modifier.testTag("roof_type_${rt.name}")
+                                )
+                            }
+                        }
+
+                        // Simple Length & Width Sliders
+                        CleanSliderRow(
+                            label = "Roof Length",
+                            valueText = "${config.roofLengthM.roundToInt()} m (${(config.roofLengthM * 3.28).roundToInt()} ft)",
+                            value = config.roofLengthM.toFloat(),
+                            range = 5f..30f,
+                            onChange = { v -> viewModel.updateDesign { it.copy(roofLengthM = v.toDouble()) } },
+                            tag = "roof_length_slider"
+                        )
+                        CleanSliderRow(
+                            label = "Roof Width",
+                            valueText = "${config.roofWidthM.roundToInt()} m (${(config.roofWidthM * 3.28).roundToInt()} ft)",
+                            value = config.roofWidthM.toFloat(),
+                            range = 4f..24f,
+                            onChange = { v -> viewModel.updateDesign { it.copy(roofWidthM = v.toDouble()) } },
+                            tag = "roof_width_slider"
+                        )
+
+                        // City Selector
+                        Text("City", style = MaterialTheme.typography.labelMedium, color = InkMuted)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(IndiaCities.all) { city ->
+                                FilterChip(
+                                    selected = config.cityName == city.name,
+                                    onClick = { viewModel.selectCity(city.name) },
+                                    label = { Text(city.name) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = SkyBlueSoft,
+                                        selectedLabelColor = SkyBluePrimary
+                                    )
+                                )
+                            }
+                        }
+                    }
+
+                    1 -> {
+                        // Panel Wattage
+                        Text("Panel Power", style = MaterialTheme.typography.labelMedium, color = InkMuted)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(PanelCatalog.modules) { mod ->
+                                FilterChip(
+                                    selected = config.panelWattageW == mod.wattageW,
+                                    onClick = { viewModel.updateDesign { it.copy(panelWattageW = mod.wattageW) } },
+                                    label = { Text("${mod.wattageW}W") },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = SolarWarmSoft,
+                                        selectedLabelColor = SolarOrange
+                                    ),
+                                    modifier = Modifier.testTag("panel_${mod.wattageW}w")
+                                )
+                            }
+                        }
+
+                        // Orientation
+                        Text("Panel Layout", style = MaterialTheme.typography.labelMedium, color = InkMuted)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = config.portraitOrientation,
+                                onClick = { viewModel.updateDesign { it.copy(portraitOrientation = true) } },
+                                label = { Text("Vertical (Portrait)") },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = SkyBlueSoft,
+                                    selectedLabelColor = SkyBluePrimary
+                                )
+                            )
+                            FilterChip(
+                                selected = !config.portraitOrientation,
+                                onClick = { viewModel.updateDesign { it.copy(portraitOrientation = false) } },
+                                label = { Text("Horizontal (Landscape)") },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = SkyBlueSoft,
+                                    selectedLabelColor = SkyBluePrimary
+                                )
+                            )
+                        }
+
+                        CleanSliderRow(
+                            label = "Panel Tilt Angle",
+                            valueText = "${config.tiltDeg.roundToInt()}°",
+                            value = config.tiltDeg.toFloat(),
+                            range = 5f..40f,
+                            onChange = { v -> viewModel.updateDesign { it.copy(tiltDeg = v.toDouble()) } },
+                            tag = "panel_tilt_slider"
+                        )
+                    }
+
+                    else -> {
+                        Text("Add Roof Obstacles", style = MaterialTheme.typography.labelMedium, color = InkMuted)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(ObstacleType.entries) { type ->
+                                Surface(
+                                    onClick = { viewModel.addObstacle(type) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = SolarWarmSoft,
+                                    border = BorderStroke(1.dp, SolarOrangeBorder),
+                                    modifier = Modifier.testTag("add_obstacle_${type.name}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Filled.Add, contentDescription = null, tint = SolarOrange, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(type.label, style = MaterialTheme.typography.labelMedium, color = InkDark)
+                                    }
+                                }
+                            }
+                        }
+
+                        if (config.obstacles.isEmpty()) {
+                            Text(
+                                text = "No obstacles on roof — full area is open for solar panels.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = InkMuted
+                            )
+                        } else {
+                            config.obstacles.forEach { obs ->
+                                val isSelected = obs.id == selectedObsId
+                                Surface(
+                                    onClick = { viewModel.selectObstacle(if (isSelected) null else obs.id) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isSelected) SolarWarmSoft else SoftCloudSurface,
+                                    border = BorderStroke(1.dp, if (isSelected) SolarOrange else CrispDivider),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(10.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column {
+                                                Text(obs.label, style = MaterialTheme.typography.titleSmall, color = InkDark)
+                                                Text(
+                                                    text = "Height ${String.format("%.1f", obs.heightM)}m • Tap to move",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = InkMuted
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { viewModel.removeObstacle(obs.id) },
+                                                modifier = Modifier.testTag("delete_obs_${obs.id}")
+                                            ) {
+                                                Icon(Icons.Filled.Delete, contentDescription = "Remove obstacle", tint = InkMuted)
+                                            }
+                                        }
+                                        if (isSelected) {
+                                            CleanSliderRow(
+                                                label = "Move Left / Right",
+                                                valueText = "${(obs.xNorm * 100).roundToInt()}%",
+                                                value = obs.xNorm.toFloat(),
+                                                range = 0.08f..0.92f,
+                                                onChange = { v -> viewModel.updateObstacle(obs.id) { it.copy(xNorm = v.toDouble()) } },
+                                                tag = "obs_x_slider"
+                                            )
+                                            CleanSliderRow(
+                                                label = "Move Back / Front",
+                                                valueText = "${(obs.yNorm * 100).roundToInt()}%",
+                                                value = obs.yNorm.toFloat(),
+                                                range = 0.08f..0.92f,
+                                                onChange = { v -> viewModel.updateObstacle(obs.id) { it.copy(yNorm = v.toDouble()) } },
+                                                tag = "obs_y_slider"
+                                            )
+                                            CleanSliderRow(
+                                                label = "Height",
+                                                valueText = "${String.format("%.1f", obs.heightM)} m",
+                                                value = obs.heightM.toFloat(),
+                                                range = 0.6f..6.0f,
+                                                onChange = { v -> viewModel.updateObstacle(obs.id) { it.copy(heightM = v.toDouble()) } },
+                                                tag = "obs_h_slider"
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
     }
 
     if (showSaveDialog) {
-        SaveProjectDialog(
+        SaveDesignDialog(
             initialProjectName = config.projectName,
             initialClientName = config.clientName,
-            initialPhone = config.clientPhone,
+            initialClientPhone = config.clientPhone,
             initialNotes = config.notes,
-            isUpdate = !config.activeProjectId.isNullOrBlank(),
+            saving = savingProject,
             onDismiss = { showSaveDialog = false },
-            onConfirm = { pName, cName, phone, stage, notes ->
-                viewModel.saveActiveProject(pName, cName, phone, stage, notes)
+            onSave = { pName, cName, cPhone, notes ->
+                viewModel.saveActiveProject(pName, cName, cPhone, ProjectStage.LEAD, notes)
                 showSaveDialog = false
             }
         )
@@ -484,390 +681,179 @@ fun Studio3DScreen(
 }
 
 @Composable
-private fun RoofAndCityControls(viewModel: HelioGridViewModel) {
-    val bundle by viewModel.studioBundle.collectAsStateWithLifecycle()
-    val config = bundle.config
-
-    Text("Indian City (Latitude & Irradiance)", style = MaterialTheme.typography.titleSmall)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        IndiaCities.all.forEach { city ->
-            FilterChip(
-                selected = config.cityName == city.name,
-                onClick = { viewModel.selectCity(city.name) },
-                label = { Text(city.name) }
-            )
-        }
-    }
-
-    Text("Roof Structure Type", style = MaterialTheme.typography.titleSmall)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        RoofType.entries.forEach { type ->
-            FilterChip(
-                selected = config.roofType == type,
-                onClick = { viewModel.updateDesign { it.copy(roofType = type) } },
-                label = { Text(type.label, maxLines = 1) }
-            )
-        }
-    }
-
-    LabeledSlider(
-        label = "Roof Length (E-W)",
-        valueText = "${String.format("%.1f", config.roofLengthM)} m",
-        value = config.roofLengthM.toFloat(),
-        range = 5f..40f,
-        onChange = { v -> viewModel.updateDesign { it.copy(roofLengthM = v.toDouble()) } }
-    )
-    LabeledSlider(
-        label = "Roof Width (N-S)",
-        valueText = "${String.format("%.1f", config.roofWidthM)} m",
-        value = config.roofWidthM.toFloat(),
-        range = 5f..35f,
-        onChange = { v -> viewModel.updateDesign { it.copy(roofWidthM = v.toDouble()) } }
-    )
-    if (config.roofType == RoofType.FLAT_RCC) {
-        LabeledSlider(
-            label = "Parapet Wall Height",
-            valueText = "${String.format("%.1f", config.parapetHeightM)} m",
-            value = config.parapetHeightM.toFloat(),
-            range = 0f..2.2f,
-            onChange = { v -> viewModel.updateDesign { it.copy(parapetHeightM = v.toDouble()) } }
-        )
-    }
-}
-
-@Composable
-private fun PanelAndTiltControls(viewModel: HelioGridViewModel) {
-    val bundle by viewModel.studioBundle.collectAsStateWithLifecycle()
-    val config = bundle.config
-
-    Text("PV Module Technology & Rating", style = MaterialTheme.typography.titleSmall)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        PanelCatalog.modules.forEach { mod ->
-            FilterChip(
-                selected = config.panelWattageW == mod.wattageW,
-                onClick = { viewModel.updateDesign { it.copy(panelWattageW = mod.wattageW) } },
-                label = { Text("${mod.wattageW}W ${mod.technology}") }
-            )
-        }
-    }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column {
-            Text("Portrait Orientation", style = MaterialTheme.typography.titleSmall)
-            Text(
-                text = if (config.portraitOrientation) "Vertical mounting (standard RCC)" else "Landscape mounting (wind-reduced)",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Switch(
-            checked = config.portraitOrientation,
-            onCheckedChange = { portrait -> viewModel.updateDesign { it.copy(portraitOrientation = portrait) } }
-        )
-    }
-
-    LabeledSlider(
-        label = "Module Tilt Angle",
-        valueText = "${config.tiltDeg.roundToInt()}°",
-        value = config.tiltDeg.toFloat(),
-        range = 5f..45f,
-        onChange = { v -> viewModel.updateDesign { it.copy(tiltDeg = v.toDouble()) } }
-    )
-    LabeledSlider(
-        label = "Array Azimuth (180° = South)",
-        valueText = "${config.azimuthDeg.roundToInt()}°",
-        value = config.azimuthDeg.toFloat(),
-        range = 90f..270f,
-        onChange = { v -> viewModel.updateDesign { it.copy(azimuthDeg = v.toDouble()) } }
-    )
-}
-
-@Composable
-private fun ObstaclesControls(
-    viewModel: HelioGridViewModel,
-    obstacles: List<RoofObstacle>,
-    selectedId: String?
-) {
-    Text("Add 3D Roof Obstacle", style = MaterialTheme.typography.titleSmall)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        ObstacleType.entries.forEach { type ->
-            OutlinedButton(
-                onClick = { viewModel.addObstacle(type) },
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                modifier = Modifier.testTag("add_obstacle_${type.name.lowercase()}")
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add ${type.label}", modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(type.label, style = MaterialTheme.typography.labelMedium)
-            }
-        }
-    }
-
-    if (obstacles.isEmpty()) {
-        Text(
-            text = "No rooftop obstacles added. Tap any obstacle above to simulate real shadows.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    } else {
-        obstacles.forEach { obs ->
-            val isSelected = obs.id == selectedId
-            Surface(
-                color = if (isSelected) ElevatedSlate else DeepObsidian,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(
-                        1.dp,
-                        if (isSelected) SolarAmber else PanelOutline.copy(alpha = 0.5f),
-                        RoundedCornerShape(12.dp)
-                    )
-                    .clickable { viewModel.selectObstacle(if (isSelected) null else obs.id) }
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text(obs.label, style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                text = "H: ${String.format("%.1f", obs.heightM)}m • Size: ${String.format("%.1f", obs.widthM)}×${String.format("%.1f", obs.depthM)}m",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = HelioCyan
-                            )
-                        }
-                        IconButton(
-                            onClick = { viewModel.removeObstacle(obs.id) },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(Icons.Default.Delete, contentDescription = "Remove Obstacle", tint = ShadeCrimson)
-                        }
-                    }
-
-                    if (isSelected) {
-                        LabeledSlider(
-                            label = "Position X (East-West)",
-                            valueText = "${(obs.xNorm * 100).roundToInt()}%",
-                            value = obs.xNorm.toFloat(),
-                            range = 0.1f..0.9f,
-                            onChange = { v -> viewModel.updateObstacle(obs.id) { it.copy(xNorm = v.toDouble()) } }
-                        )
-                        LabeledSlider(
-                            label = "Position Y (North-South)",
-                            valueText = "${(obs.yNorm * 100).roundToInt()}%",
-                            value = obs.yNorm.toFloat(),
-                            range = 0.1f..0.9f,
-                            onChange = { v -> viewModel.updateObstacle(obs.id) { it.copy(yNorm = v.toDouble()) } }
-                        )
-                        LabeledSlider(
-                            label = "Obstacle Height",
-                            valueText = "${String.format("%.1f", obs.heightM)} m",
-                            value = obs.heightM.toFloat(),
-                            range = 0.8f..6.0f,
-                            onChange = { v -> viewModel.updateObstacle(obs.id) { it.copy(heightM = v.toDouble()) } }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SaveProjectDialog(
-    initialProjectName: String,
-    initialClientName: String,
-    initialPhone: String,
-    initialNotes: String,
-    isUpdate: Boolean,
-    onDismiss: () -> Unit,
-    onConfirm: (String, String, String, ProjectStage, String) -> Unit
-) {
-    var projectName by remember { mutableStateOf(initialProjectName) }
-    var clientName by remember { mutableStateOf(initialClientName) }
-    var phone by remember { mutableStateOf(initialPhone) }
-    var notes by remember { mutableStateOf(initialNotes) }
-    var stage by remember { mutableStateOf(ProjectStage.SURVEY) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (isUpdate) "Update Cloud Project" else "Save Design to Cloud CRM") },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedTextField(
-                    value = projectName,
-                    onValueChange = { projectName = it.take(120) },
-                    label = { Text("Project Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("save_project_name_input")
-                )
-                OutlinedTextField(
-                    value = clientName,
-                    onValueChange = { clientName = it.take(100) },
-                    label = { Text("Client Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("save_client_name_input")
-                )
-                OutlinedTextField(
-                    value = phone,
-                    onValueChange = { phone = it.take(30) },
-                    label = { Text("Client Phone (Optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text("Pipeline Stage", style = MaterialTheme.typography.labelLarge)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    ProjectStage.entries.forEach { st ->
-                        FilterChip(
-                            selected = stage == st,
-                            onClick = { stage = st },
-                            label = { Text(st.label) }
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it.take(500) },
-                    label = { Text("Site Notes") },
-                    maxLines = 3,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(projectName, clientName, phone, stage, notes) },
-                modifier = Modifier.testTag("confirm_save_project_button")
-            ) {
-                Text(if (isUpdate) "Update" else "Save Project")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
-    )
-}
-
-@Composable
-private fun StudioKpiBadge(
+private fun SimpleStatCard(
     label: String,
     value: String,
     accent: Color,
+    bg: Color,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        color = SlateSurface,
-        shape = RoundedCornerShape(12.dp),
-        modifier = modifier.border(1.dp, PanelOutline.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+        shape = RoundedCornerShape(14.dp),
+        color = PureWhiteSurface,
+        border = BorderStroke(1.dp, CrispDivider),
+        modifier = modifier
     ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.labelLarge,
-                color = accent,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
-            )
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = InkMuted, maxLines = 1)
+            Spacer(modifier = Modifier.height(4.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(bg)
+                    .padding(horizontal = 7.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = accent,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun MiniCanvasAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit
+private fun CameraPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
-        color = DeepObsidian.copy(alpha = 0.86f),
-        shape = RoundedCornerShape(10.dp),
-        modifier = Modifier
-            .size(38.dp)
-            .border(1.dp, PanelOutline, RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = if (selected) InkDark else PureWhiteSurface.copy(alpha = 0.94f),
+        border = BorderStroke(1.dp, if (selected) InkDark else CrispDivider),
+        modifier = modifier
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(18.dp)
-            )
-        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) Color.White else InkDark,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+        )
     }
 }
 
 @Composable
-fun LabeledSlider(
+private fun CleanSliderRow(
     label: String,
     valueText: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
-    onChange: (Float) -> Unit
+    onChange: (Float) -> Unit,
+    tag: String
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(valueText, style = MaterialTheme.typography.labelMedium, color = SolarGoldBright)
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = InkBody)
+            Text(
+                text = valueText,
+                style = MaterialTheme.typography.labelLarge,
+                color = SolarOrange,
+                fontWeight = FontWeight.Bold
+            )
         }
         Slider(
             value = value.coerceIn(range.start, range.endInclusive),
             onValueChange = onChange,
             valueRange = range,
             colors = SliderDefaults.colors(
-                thumbColor = HelioCyan,
-                activeTrackColor = HelioCyan
-            )
+                thumbColor = SolarOrange,
+                activeTrackColor = SolarOrange,
+                inactiveTrackColor = SoftCloudSurface
+            ),
+            modifier = Modifier.testTag(tag)
         )
     }
+}
+
+@Composable
+private fun SaveDesignDialog(
+    initialProjectName: String,
+    initialClientName: String,
+    initialClientPhone: String,
+    initialNotes: String,
+    saving: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, String) -> Unit
+) {
+    var projectName by remember { mutableStateOf(initialProjectName) }
+    var clientName by remember { mutableStateOf(initialClientName) }
+    var clientPhone by remember { mutableStateOf(initialClientPhone) }
+    var notes by remember { mutableStateOf(initialNotes) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = PureWhiteSurface,
+        title = { Text("Save Solar Design", color = InkDark) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = projectName,
+                    onValueChange = { projectName = it },
+                    label = { Text("Design Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("save_project_name_input")
+                )
+                OutlinedTextField(
+                    value = clientName,
+                    onValueChange = { clientName = it },
+                    label = { Text("Customer Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("save_client_name_input")
+                )
+                OutlinedTextField(
+                    value = clientPhone,
+                    onValueChange = { clientPhone = it },
+                    label = { Text("Mobile Number") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Notes (Optional)") },
+                    maxLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(projectName, clientName, clientPhone, notes) },
+                enabled = !saving,
+                colors = ButtonDefaults.buttonColors(containerColor = SolarOrange, contentColor = Color.White),
+                modifier = Modifier.testTag("confirm_save_project_button")
+            ) {
+                Text(if (saving) "Saving..." else "Save Design")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = InkMuted)
+            }
+        }
+    )
 }
 
 private fun formatHour(hour: Double): String {
     val h = hour.toInt()
     val m = ((hour - h) * 60).roundToInt()
-    val suffix = if (h >= 12) "PM" else "AM"
+    val ampm = if (h >= 12) "PM" else "AM"
     val h12 = when {
         h == 0 -> 12
         h > 12 -> h - 12
         else -> h
     }
-    return String.format("%d:%02d %s", h12, m, suffix)
+    return String.format("%d:%02d %s", h12, m, ampm)
 }

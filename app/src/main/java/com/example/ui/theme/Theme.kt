@@ -3,44 +3,44 @@ package com.example.ui.theme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 
-private val HelioGridDarkColorScheme = darkColorScheme(
-    primary = SolarAmber,
-    onPrimary = OnSolarAmber,
-    primaryContainer = SolarAmberContainer,
-    onPrimaryContainer = SolarGoldBright,
-    secondary = HelioCyan,
-    onSecondary = OnHelioCyan,
-    secondaryContainer = HelioCyanContainer,
-    onSecondaryContainer = HelioCyan,
-    tertiary = YieldEmerald,
-    onTertiary = MidnightVoid,
-    tertiaryContainer = YieldEmeraldContainer,
-    onTertiaryContainer = YieldEmerald,
-    error = ShadeCrimson,
-    onError = CrispWhite,
-    errorContainer = ShadeCrimsonContainer,
-    onErrorContainer = ShadeCrimson,
-    background = MidnightVoid,
-    onBackground = CrispWhite,
-    surface = DeepObsidian,
-    onSurface = CrispWhite,
-    surfaceVariant = SlateSurface,
-    onSurfaceVariant = SoftSlateText,
-    surfaceContainerLow = DeepObsidian,
-    surfaceContainer = SlateSurface,
-    surfaceContainerHigh = ElevatedSlate,
-    outline = PanelOutline,
-    outlineVariant = CadGridLine,
+private val HelioGridLightColorScheme = lightColorScheme(
+    primary = SolarOrange,
+    onPrimary = PureWhiteSurface,
+    primaryContainer = SolarWarmSoft,
+    onPrimaryContainer = SolarOrange,
+    secondary = SkyBluePrimary,
+    onSecondary = PureWhiteSurface,
+    secondaryContainer = SkyBlueSoft,
+    onSecondaryContainer = SkyBluePrimary,
+    tertiary = SavingsGreen,
+    onTertiary = PureWhiteSurface,
+    tertiaryContainer = SavingsGreenSoft,
+    onTertiaryContainer = SavingsGreen,
+    error = AlertRed,
+    onError = PureWhiteSurface,
+    errorContainer = AlertRedSoft,
+    onErrorContainer = AlertRed,
+    background = DaylightBackground,
+    onBackground = InkDark,
+    surface = PureWhiteSurface,
+    onSurface = InkDark,
+    surfaceVariant = SoftCloudSurface,
+    onSurfaceVariant = InkMuted,
+    surfaceContainerLow = PureWhiteSurface,
+    surfaceContainer = SoftCloudSurface,
+    surfaceContainerHigh = CrispDivider,
+    outline = SubtleBorder,
+    outlineVariant = CrispDivider,
 )
 
 private val HelioGridShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(20.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
@@ -50,7 +50,7 @@ fun HelioGridTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = HelioGridDarkColorScheme,
+        colorScheme = HelioGridLightColorScheme,
         typography = Typography,
         shapes = HelioGridShapes,
         content = content

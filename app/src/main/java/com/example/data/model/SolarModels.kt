@@ -1,11 +1,5 @@
 package com.example.data.model
 
-import androidx.annotation.Keep
-import com.google.firebase.Timestamp
-import com.google.firebase.firestore.DocumentId
-import com.google.firebase.firestore.IgnoreExtraProperties
-import com.google.firebase.firestore.ServerTimestamp
-
 enum class ProjectStage(val label: String) {
     LEAD("Lead"),
     SURVEY("Site Survey"),
@@ -19,10 +13,23 @@ enum class ProjectStage(val label: String) {
     }
 }
 
+enum class InquiryStatus(val label: String) {
+    NEW("New"),
+    CONTACTED("Contacted"),
+    VISIT_SCHEDULED("Site Visit"),
+    QUOTED("Quote Sent"),
+    BOOKED("Booked");
+
+    companion object {
+        fun fromRaw(raw: String?): InquiryStatus =
+            entries.firstOrNull { it.name == raw } ?: NEW
+    }
+}
+
 enum class PlantCategory(val label: String, val subtitle: String) {
-    RESIDENTIAL("Residential", "PM Surya Ghar Subsidy"),
-    COMMERCIAL("Commercial", "40% Accel. Depreciation"),
-    HYBRID("Hybrid + Battery", "Grid + Lithium Backup");
+    RESIDENTIAL("Home", "PM Surya Ghar Subsidy"),
+    COMMERCIAL("Business", "40% Tax Benefit"),
+    HYBRID("Hybrid", "Solar + Battery");
 
     companion object {
         fun fromRaw(raw: String?): PlantCategory =
@@ -31,9 +38,9 @@ enum class PlantCategory(val label: String, val subtitle: String) {
 }
 
 enum class RoofType(val label: String) {
-    FLAT_RCC("Flat RCC Roof"),
-    GABLE_SLOPED("Sloped Gable"),
-    COMMERCIAL_SHED("Industrial Shed");
+    FLAT_RCC("Flat Roof"),
+    GABLE_SLOPED("Sloped Roof"),
+    COMMERCIAL_SHED("Tin Shed");
 
     companion object {
         fun fromRaw(raw: String?): RoofType =
@@ -47,10 +54,10 @@ enum class ObstacleType(
     val defaultDepthM: Double,
     val defaultHeightM: Double
 ) {
-    WATER_TANK("Water Tank", 1.6, 1.6, 2.2),
-    MUMTY("Staircase Mumty", 3.0, 2.8, 3.0),
-    TREE("Nearby Tree", 2.4, 2.4, 4.2),
-    AC_UNIT("AC / Chimney", 1.2, 1.0, 1.4);
+    WATER_TANK("Water Tank", 1.5, 1.5, 2.0),
+    MUMTY("Stair Room", 2.8, 2.6, 2.8),
+    TREE("Tree", 2.4, 2.4, 4.0),
+    AC_UNIT("AC Unit", 1.1, 0.9, 1.2);
 
     companion object {
         fun fromRaw(raw: String?): ObstacleType =
@@ -64,37 +71,25 @@ data class RoofObstacle(
     val label: String = "Water Tank",
     val xNorm: Double = 0.2,
     val yNorm: Double = 0.2,
-    val widthM: Double = 1.6,
-    val depthM: Double = 1.6,
-    val heightM: Double = 2.2
-) {
-    fun toFirestoreMap(): Map<String, Any> = mapOf(
-        "id" to id,
-        "type" to type.name,
-        "label" to label.take(40),
-        "xNorm" to xNorm.coerceIn(0.05, 0.95),
-        "yNorm" to yNorm.coerceIn(0.05, 0.95),
-        "widthM" to widthM.coerceIn(0.5, 15.0),
-        "depthM" to depthM.coerceIn(0.5, 15.0),
-        "heightM" to heightM.coerceIn(0.5, 15.0)
-    )
+    val widthM: Double = 1.5,
+    val depthM: Double = 1.5,
+    val heightM: Double = 2.0
+)
 
-    companion object {
-        fun fromMap(map: Map<String, Any?>): RoofObstacle {
-            val type = ObstacleType.fromRaw(map["type"] as? String)
-            return RoofObstacle(
-                id = (map["id"] as? String).orEmpty().ifBlank { "obs_${System.nanoTime()}" },
-                type = type,
-                label = (map["label"] as? String).orEmpty().ifBlank { type.label },
-                xNorm = ((map["xNorm"] as? Number)?.toDouble() ?: 0.2).coerceIn(0.05, 0.95),
-                yNorm = ((map["yNorm"] as? Number)?.toDouble() ?: 0.2).coerceIn(0.05, 0.95),
-                widthM = ((map["widthM"] as? Number)?.toDouble() ?: type.defaultWidthM).coerceIn(0.5, 15.0),
-                depthM = ((map["depthM"] as? Number)?.toDouble() ?: type.defaultDepthM).coerceIn(0.5, 15.0),
-                heightM = ((map["heightM"] as? Number)?.toDouble() ?: type.defaultHeightM).coerceIn(0.5, 15.0)
-            )
-        }
-    }
-}
+data class SolarInquiry(
+    val id: String = "",
+    val customerName: String = "",
+    val phone: String = "",
+    val cityName: String = "Jaipur",
+    val monthlyBillInr: Double = 4500.0,
+    val recommendedKw: Double = 4.0,
+    val category: PlantCategory = PlantCategory.RESIDENTIAL,
+    val roofType: RoofType = RoofType.FLAT_RCC,
+    val address: String = "",
+    val notes: String = "",
+    val status: InquiryStatus = InquiryStatus.NEW,
+    val createdAtMillis: Long = 0L
+)
 
 data class IndianCityPreset(
     val name: String,
@@ -139,21 +134,18 @@ data class PanelModuleSpec(
 
 object PanelCatalog {
     val modules = listOf(
-        PanelModuleSpec(540, "540Wp Mono PERC Half-Cut", "Mono PERC", 2.27, 1.13, 49.5, 41.6, 12.98, 21.1),
-        PanelModuleSpec(580, "580Wp TOPCon Bifacial", "N-Type TOPCon", 2.28, 1.13, 51.4, 43.2, 13.43, 22.5),
-        PanelModuleSpec(620, "620Wp N-Type HJT Pro", "N-Type HJT", 2.38, 1.13, 53.8, 45.1, 13.75, 23.0),
-        PanelModuleSpec(450, "450Wp Compact Residential", "Mono PERC", 1.91, 1.13, 41.5, 34.8, 12.93, 20.8)
+        PanelModuleSpec(540, "540W Mono PERC", "Mono PERC", 2.27, 1.13, 49.5, 41.6, 12.98, 21.1),
+        PanelModuleSpec(580, "580W TOPCon Bifacial", "TOPCon", 2.28, 1.13, 51.4, 43.2, 13.43, 22.5),
+        PanelModuleSpec(620, "620W N-Type Pro", "N-Type", 2.38, 1.13, 53.8, 45.1, 13.75, 23.0),
+        PanelModuleSpec(450, "450W Compact", "Mono PERC", 1.91, 1.13, 41.5, 34.8, 12.93, 20.8)
     )
 
     fun byWattage(wattageW: Int): PanelModuleSpec =
         modules.minByOrNull { kotlin.math.abs(it.wattageW - wattageW) } ?: modules.first()
 }
 
-@Keep
-@IgnoreExtraProperties
 data class SolarProject(
-    @DocumentId val id: String = "",
-    val userId: String = "",
+    val id: String = "",
     val projectName: String = "",
     val clientName: String = "",
     val clientPhone: String = "",
@@ -174,36 +166,30 @@ data class SolarProject(
     val estimatedKw: Double = 0.0,
     val panelCount: Long = 0L,
     val shadingLossPct: Double = 0.0,
-    val obstacles: List<Map<String, Any>> = emptyList(),
+    val obstacles: List<RoofObstacle> = emptyList(),
     val notes: String = "",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
+    val createdAtMillis: Long = 0L,
+    val updatedAtMillis: Long = 0L
 ) {
     fun parsedStage(): ProjectStage = ProjectStage.fromRaw(stage)
     fun parsedCategory(): PlantCategory = PlantCategory.fromRaw(category)
     fun parsedRoofType(): RoofType = RoofType.fromRaw(roofType)
-    fun parsedObstacles(): List<RoofObstacle> = obstacles.map { RoofObstacle.fromMap(it) }
+    fun parsedObstacles(): List<RoofObstacle> = obstacles
 }
 
-@Keep
-@IgnoreExtraProperties
 data class CompanyProfile(
-    @DocumentId val id: String = "company",
-    val userId: String = "",
-    val companyName: String = "HelioGrid Solar EPC",
+    val id: String = "company",
+    val companyName: String = "HelioGrid Solar",
     val installerPhone: String = "",
     val installerEmail: String = "",
     val city: String = "Jaipur",
     val defaultTariff: Double = 8.5,
-    val defaultCostPerWatt: Double = 54.0,
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
+    val defaultCostPerWatt: Double = 54.0
 )
 
-// Simulation & Engineering Computed Models
 data class SunPosition(
     val altitudeDeg: Double,
-    val azimuthDeg: Double, // 0=N, 90=E, 180=S, 270=W
+    val azimuthDeg: Double,
     val hourOfDay: Double,
     val month: Int,
     val daylightActive: Boolean
@@ -215,12 +201,12 @@ data class PlacedPanel(
     val id: Int,
     val row: Int,
     val col: Int,
-    val centerX: Double, // meters from roof origin (0..roofLengthM)
-    val centerY: Double, // meters from roof origin (0..roofWidthM)
+    val centerX: Double,
+    val centerY: Double,
     val widthX: Double,
     val depthY: Double,
     val shaded: Boolean,
-    val shadeSeverity: Double // 0.0..1.0
+    val shadeSeverity: Double
 )
 
 data class ProjectedShadow(
